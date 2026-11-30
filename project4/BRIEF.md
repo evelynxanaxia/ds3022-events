@@ -64,7 +64,7 @@ A file (one reader upload):
  "events": [
    {"event_id": "A01-23-20261201081523-7f3a", "building_code": "A01", "building_door_id": "23",
     "user_identity": "mst3k", "access_time": "2026-12-01T08:15:23Z", "result": "granted"}
- ]}
+ 
 ```
 
 Readers are not perfect. A file can be re-uploaded, a reader can retry by sending the same events in a **new** file, and the same event can even appear **twice in one file**. Some files are not JSON at all.

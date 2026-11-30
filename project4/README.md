@@ -1,6 +1,6 @@
 # TODO: your project title
 
-**Author:** TODO
+**Author:** Evelyn Rosales Mendez
 **DS 3022 Data Project 4, Fall 2026**
 
 > There is no interview for this project: this README is where you explain and defend your pipeline. Fill in the title, your name and every italic placeholder, then delete this note. Keep the headings: `kit/check_project.py` looks for them.
@@ -24,9 +24,9 @@ _(replace: your table(s) and keys. For each access pattern: the partition key va
 
 | Pattern | Table | Partition key | Sort key | Operation |
 |---|---|---|---|---|
-| P1 building + day | TODO | TODO | TODO | TODO |
-| P2 user, newest first | TODO | TODO | TODO | TODO |
-| P3 one event | TODO | TODO | TODO | TODO |
+| P1 building + day | access | BLDG#<building_code>#YYYY­MM­DD> | <access_time>#event_id> | Query |
+| P2 user, newest first | access | USER#<user_identity> | <access_time>#event_id> | Query |
+| P3 one event | access |  EVENT#<event_id> | EVENT | GetItem |
 
 ## Design decisions
 

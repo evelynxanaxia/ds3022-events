@@ -20,7 +20,11 @@ def check(event, now=None):
     for f in FIELDS:                                                        # R1 (given)
         if event.get(f) in (None, ""):
             return None, f"R1 missing {f}"
-    # TODO C1: R2 building_code is one of BUILDINGS
+    if event["building_code"] not in BUILDINGS:   # R2
+        return None, "R2 unknown building_code"
+    # R3 to R6 and UTC: Monday
+    # for today only: the six fields, as text
+    return {f: str(event[f]) for f in FIELDS}, None
     # TODO C2: R3 building_door_id is a whole number from 10 to 69 (it arrives as text, e.g. "23")
     # TODO C3: R4 user_identity matches USER_ID
     # TODO C4: R5 access_time is ISO 8601 WITH a time zone, and not more than MAX_FUTURE after now

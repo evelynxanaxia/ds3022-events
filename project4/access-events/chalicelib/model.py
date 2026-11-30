@@ -7,7 +7,14 @@ never a Scan:
   P3  one event by its event_id
 
 Write your design here first (it becomes "Data model" in your README):
-  TODO A1: table(s), partition key and sort key values for P1, P2 and P3
++---------+--------------+--------------------------------------+-------------------------------+---------------------------------------------+
+| Pattern | Table        | Partition Key (PK)                    | Sort Key (SK)                 | Operation / Parameters                     |
++---------+--------------+--------------------------------------+-------------------------------+---------------------------------------------+
+| P1      | Access table | BLDG#<building_code>#<YYY-MM-DD>     | <access_time>#<event_id>      | Query (oldest first)                        |
+| P2      | Access table | USER#<user_identity>                 | <access_time>#<event_id>      | Query (ScanIndexForward=False, Limit=N)     |
+| P3      | Access table | EVENT#<event_id>                     | EVENT                         | GetItem                                     |
++---------+--------------+--------------------------------------+-------------------------------+---------------------------------------------+
+
 """
 FIELDS = ["event_id", "building_code", "building_door_id", "user_identity", "access_time", "result"]
 
