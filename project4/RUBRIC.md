@@ -1,3 +1,5 @@
+https://github.com/evelynxanaxia/ds3022-events
+
 ---
 course: DS 3022, Systems II: Advanced Data Science Systems
 term: Fall 2026, UVA in Valencia
