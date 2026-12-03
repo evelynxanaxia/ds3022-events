@@ -9,17 +9,17 @@ Add to the entry at the end of every class, and whenever you stop working. Short
 - Blocked: nothing
 
 ## Session 2 · Mon 30 Nov
-- Done:
-- Next:
-- Blocked:
+- Done:  DynamoDB tables, keys, Query vs Scan, JSON from a REST API, change 
+- Next: stream and checkpoints
+- Blocked: nothing
 
 ## Between sessions · Tue 01 and Wed 02 Dec
-- Done:
+- Done: Chaos rounds and readme updates
 - check_project.py live checks OK (n of 15):
-- Next:
-- Blocked:
+- Next: final readme edits
+- Blocked: nothing
 
 ## Session 3 · Thu 03 Dec
-- Done:
-- Next:
-- Blocked:
+- Done: Readme, rubric, progress report and images to /doc
+- Next: nothing
+- Blocked: nothing
