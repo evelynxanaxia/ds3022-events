@@ -1,6 +1,7 @@
-# Building Numbers Messages 
+# Building Access Events Pipeline 
+**Event-Driven Ingestion**
 **Author:** Evelyn Rosales Mendez
-**DS 3022 Data Project 4, Fall 2026
+**DS 3022 Data Project 4, Fall 2026**
 
 ## How to run
 
@@ -12,7 +13,7 @@ T2: Lambda (project4)
 T3: API (project4/access-events)
 T4: Working 
 
-**You'll need Python 3.12 or 3.13**
+**You'll need Python 3.12 or 3.13 (I have 3.14.7)**
 
 1. Go to github:  https://github.com/evelynxanaxia/ds3022-events
 2. Download the repository as a zip file, unzip file
@@ -28,71 +29,81 @@ cp .env.example .env
 7. Check your emulator in working terminal with 'python check_emulator.py' it should return OK, if not review the pervious steps and make sure they were all done prior to this step
 **Remember that if you stop moto_server, your tables, streams, buckets and queues disappear. Start it again and re-run the create step of the session.**
 
-**8. Session 1 setup:**
+**Terminal  setup commands:**
 
 ```bash
-python s1_dynamodb/sensor_table.py create
-python s1_dynamodb/sensor_table.py batch 500
-python s1_dynamodb/sensor_table.py query sensor-003 --latest 5
-python s1_dynamodb/sensor_table.py scan --hot 80
-python s1_dynamodb/github_commits.py fetch boto/boto3 --offline   # the sample file (the instructor does one live fetch)
-python s1_dynamodb/github_commits.py load data/commits_boto_boto3.json
-python s1_dynamodb/github_commits.py latest boto/boto3 --design a
-python s1_dynamodb/github_commits.py latest boto/boto3 --design b
-python s1_dynamodb/watch_changes.py                 # finish early: T2, then put/delete in T3
+moto_server -p 9324 (emulator)
+python kit/stack.py create (work terminal, in project4)
+python kit/local_lambda.py (Lambda terminal, after the stack)
+chalice local --stage local --port 8000 (in project4/access-events)
+python kit/doors.py normal, then python kit/check_project.py
+pytest -q (in access-events)               # finish early: T2, then put/delete in T3
 ```
 
-**9. Session 2 setup:**
+**8. Create the stack** (work terminal, in `project4`):
 
-```bash 
-python s1_dynamodb/sensor_table.py create          # if the emulator was restarted
-python s2_kinesis/stream.py create
-python s2_kinesis/iot_producer.py                   # T3, Ctrl+C to stop
-python s2_kinesis/peek.py
-python s2_kinesis/sensor_consumer.py                # T2
-``` 
+    cd project4
+    python kit/stack.py create
 
-**10. Session 3 setup:**
+**9. Restart the Lambda terminal** if it started before the stack: Ctrl+C, then
+`python kit/local_lambda.py`. You should see `Waiting for files ...`.
 
-```bash 
-python s3_lambda/stack.py create
-python s3_lambda/local_lambda.py                    # T2
-python s3_lambda/drop_file.py                       # T3
-cd s3_lambda/sensor-files
-chalice local --stage local --port 8000             # T4, then open http://127.0.0.1:8000/files
-pytest -q                                           # tests, no emulator needed
-```
+**10. Send reader files and run the check** (work terminal, in `project4`):
+
+    python kit/doors.py normal
+    python kit/check_project.py
+
+You should see every live check `OK`. Open http://127.0.0.1:8000/files to see the processed files.
+
+**11. Run the tests** (in `project4/access-events`):
+
+    pytest -q
+
+You should see `14 passed`.
+
 
 ## Architecture
 
-_(replace: a diagram (an image in docs/ or a text diagram) of reader files → bucket → trigger → `on_file` → your table(s) → routes, plus the error path (retries, dead-letter queue, redrive). Use your own names.)_
+![Architecture.png](docs/Architecture.png)
 
 ## Data model
 
-_(replace: your table(s) and keys. For each access pattern: the partition key value, the sort key value, the operation (Query or GetItem) and one example item. Example layout:)_
-
 | Pattern | Table | Partition key | Sort key | Operation |
 |---|---|---|---|---|
-| P1 building + day | access | BLDG#<building_code>#YYYY­MM­DD> | <access_time>#event_id> | Query |
-| P2 user, newest first | access | USER#<user_identity> | <access_time>#event_id> | Query |
+| P1 building + day | access | BLDG#<building_code>#< YYYY-MM-DD> | <access_time>#<event_id> | Query |
+| P2 user, newest first | access | USER#<user_identity> | <access_time>#<event_id> | Query |
 | P3 one event | access |  EVENT#<event_id> | EVENT | GetItem |
+
+**Example.** The event `J10-51-20261203124512-443b` (door 51, user `hi7zwp`, `2026-12-03T12:45:12Z`, granted) is stored as three items:
+
+| PK | SK | other attributes |
+|---|---|---|
+| `BLDG#J10#2026-12-03` | `2026-12-03T12:45:12Z#J10-51-20261203124512-443b` | the same six fields |
+| `USER#hi7zwp` | `2026-12-03T12:45:12Z#J10-51-20261203124512-443b` | the same six fields |
+| `EVENT#J10-51-20261203124512-443b` | `EVENT` | the same six fields |
+
+- `event_id` = `J10-51-20261203124512-443b`
+- `building_code` = `J10`
+-  `building_door_id` = `51`
+-  `user_identity` = `hi7zwp`
+-  `access_time` = `2026-12-03T12:45:12Z`
+-  `result` = `granted`.
 
 ## Design decisions
 
 Answer each in 2-4 sentences, in your own words, with your own numbers.
 
-1. **Keys.** _(replace: why these keys answer P1, P2 and P3 without a Scan. What does a write cost (how many items per event), and why is that worth it? Why was the starting key (event_key + access_time) not enough?)_
-The keys answer P1, P2 and P3 without a scan because of ... function, it allows...
-2. **Hot partitions.** _(replace: which partition gets the most writes at 08:30 on a Monday? What would you change if the university had 100 times more readers?)_
-The partition that gets the most writes at 08:30 on a Monday is ...
-3. **Idempotency.** _(replace: what makes two events "the same"? What happens, item by item, on a re-uploaded file, a reader retry and an event repeated inside one file?)_
-Making two events the same requires using the same partition key. The count of the events stay the same but...
-4. **Data errors vs infrastructure errors.** _(replace: which problems you record and return, which you let raise, and why. Give one example of each from your chaos round.)_
-Possible problems that can be encountered in this project come from the chaos round. C1 deals with the use of the same file twice and in doing that we saw that....
-5. **Time.** _(replace: why you store UTC, what happens to an event at 00:30+01:00, and how late events (card C6) end up on the right day.)_
-I stored UTC because it helps convert the times from different time zones in an easier manner, which in turn reduces mistakes that can be made. For example when...
-6. **Cost and limits.** _(replace: at 1 million events a day in files of 50 events, about how many Lambda invocations a month, and what they cost (use the AWS pricing page; cite it). How many DynamoDB writes does your design make, and what do they cost on demand? When would you stop using Lambda for this?)
-If we had 1 million events per day...
+1. **Keys.** 
+The keys answer P1, P2 and P3 without a scan as P1 is a Query on `BLDG#J10#2026-12-03`, P2 is a Query on `USER#hi7zwp` , and P3 is a GetItem on `EVENT#J10-51-20261203124512-443b`. A Scan would read the whole table. A starting key was not enough because a single key only has  "events for this key", so building + day and user + newest first would need a Scan. The write costs is 3x because we get 3 items per event (one per pattern). 
+3. **Idempotency.** 
+Making two events the same requires using the same partition key. The count of the events stay the same because the most recent one overwrites the first event. 
+Re-uploaded file: the same 3 items per event are written again with identical values, so nothing is added. We saw this in the browser link /files still has 1 row, with a new processed_at (our values changed C1: 4 --> 4 and 1 --> 1). 
+Reader retry: a new file name with the same events. The event items are overwritten, but /files gets a second row!
+Repeat inside one file: the same event twice in one batch is written once. Without overwrite_by_pkeys in app.py, DynamoDB would reject the batch with the duplicate-keys. 
+4. **Data errors vs infrastructure errors.** 
+Possible problems that can be encountered in this project come from the chaos round. C1 deals with the use of the same file twice and in doing that we saw that the count of the events were overwritten by the most recent event-ingestion. Another example we see is a reader resending a file, if the numbers can't be validated this causes an issue for the program. Otherwise the events would simply be overwritten like the C1 circumstance. If a file has bad rows retrying a broken file (C3) would be useless because the format is not going to change and we will receive the same output. A bad row (R1 to R6) giving a partial file, cannot be fiexed by retrying. But an infrastructure error like C4 in which the table name acess gave a ResourceNotFoundException, 3 ERROR lines per file, and GAVE UP can be fixed and retried after name is adjusted. The redrive.py --go would move the 2 files and both gave report  ok. The difference is that retries can help for a broken system (infrastructure errors) but not for bad data.
+5. **Time.** 
+I stored UTC because it helps convert the times from different time zones in an easier manner, which in turn reduces mistakes that can be made. The day in the building key is the first 10 characters of the UTC time, so every reader agrees on which day an event belongs to. Same-format UTC strings also sort in time order. For example when an event time says 00:30+01:00 we can convert the time zone by simply taking an hour from 00:30 so it becomes 23:30. And since we have the days (`2026-12-03T12:45:12Z`) as well, we ensure that late events also end up on the right day despite how big the time difference is because we take into account that big difference. 
 
 ## Chaos round
 
@@ -100,13 +111,75 @@ If we had 1 million events per day...
 |---|---|---|---|---|
 | C1 Same file twice | The count will be doubled, the rows will appear one singular file. | python kit/doors.py normal --files 1  | count: 4 /files: 1 | a second REPORT for the same key; the building count does not change; /files still has one row for that key, with a new processed_at. |
 | C4 Broken config, DLQ, redrive | The reader sends the same events in a new file.  | python kit/doors.py retry --files 1 | error lines: test_rules[change2-R3] after --go: 14 passed | The test_rules ensure that there is no issue for valid inputs if the numbers can't be validated this causes an issue for the program. |
-| C3 Bad rows | The valid rows will be accepted and the bad rows will be rejected.  | python kit/doors.py bad | count: 10                          /files: 1 (10 rejected, 6 valid) | Bad: partial acceptness, 10 valid, 6 rejected, a reason for each rule. broken: rejected, attempt 1 only, no retries. Retrying a broken file would be useless because the format is not going to change and we will receive the same output. |
+| C3 Bad rows | The valid rows will be accepted and the bad rows will be rejected.  | python kit/doors.py bad | count: 10                          /files: 1 (10 valid, 6 rejected) | Bad: partial acceptness, 10 valid, 6 rejected, a reason for each rule. broken: rejected, attempt 1 only, no retries. Retrying a broken file would be useless because the format is not going to change and we will receive the same output. |
 
 ![Lambda terminal during card C4](docs/lambda_C4.png)
 
 ## API
 
-_(replace: one example call and a shortened response for each of the five routes, taken from your own running API.)_
+**1. Building and day (P1)**
+
+```
+GET http://127.0.0.1:8000/buildings/J10/access?date=2026-12-03
+```
+```json
+{"building_code": "J10", "date": "2026-12-03", "count": 4,
+ "events": [
+   {"event_id": "J10-51-20261203124512-443b", "building_code": "J10",
+    "building_door_id": "51", "user_identity": "hi7zwp",
+    "access_time": "2026-12-03T12:45:12Z", "result": "granted"},
+   ...
+ ]}
+```
+
+**2. After hours:**  All four J10 swipes that day were inside normal hours, so nothing is returned.
+
+```
+GET http://127.0.0.1:8000/buildings/J10/after-hours?date=2026-12-03
+```
+```json
+{"building_code": "J10", "date": "2026-12-03", "count": 0, "events": []}
+```
+
+**3. User, newest first (P2):** The newest event comes first, and the two events are from different buildings and days.
+
+```
+GET http://127.0.0.1:8000/users/hi7zwp/access?limit=2
+```
+```json
+{"user_identity": "zy9vez", "count": 2,
+ "events": [
+   {"event_id": "I09-17-20261203132906-4333", "building_code": "I09",
+    "building_door_id": "17", "user_identity": "zy9vez",
+    "access_time": "2026-12-03T13:29:06Z", "result": "denied"}
+ ]}
+```
+
+**4. One event (P3)**
+
+```
+GET http://127.0.0.1:8000/events/J10-51-20261203124512-443b
+```
+```json
+{"event_id": "J10-51-20261203124512-443b", "building_code": "J10",
+ "building_door_id": "51", "user_identity": "hi7zwp",
+ "access_time": "2026-12-03T12:45:12Z", "result": "granted"}
+```
+
+**5. Files**
+
+```
+GET http://127.0.0.1:8000/files
+```
+```json
+[{"file_key": "uploads/I09-17/20261203T134900-94b5.json",
+  "processed_at": "2026-12-03T13:49:00+00:00", "status": "partial",
+  "valid": 10, "rejected": 6,
+  "reasons": ["R6 result not granted/denied", "R3 door not 10-69",
+              "R2 unknown building", "R5 access_time in the future",
+              "R4 bad user_identity", "R1 missing user_identity"]},
+ ...]
+```
 
 ## Tests
 
@@ -141,8 +214,13 @@ The following are test_rules R1-R6:
 
 ## Reflection
 
-_(replace: about 150 words, first person. What did you learn about event-driven and serverless systems that you did not know before Thu 19 Nov? Compare this pipeline with Project 2 or Project 3: when would you choose each style?)_
-I learned that...
+I had a difficult time understanding how the S3 bucket's upload event triggers on_file, and how once those objects were created lambda validated the events inside a file, labeling files with some bad rows as partial and keeping the good events. I saw that serverless systems only run when an event invokes them, so nothing runs between events.
+
+I predicted that uploading the same file twice would double the count, but it stayed the same and the file kept one row, the only change was that the newer one overwrote the first. 
+
+Projects 2 and 3 were similar in that the pipelines don't control when the data arrives, so the data has to be checked: in project 2 we used dbt to check the words, in project 3 the program checked for dropped or malformed messages, and in project 4 we use rules R1 to R6 in validate.py.
+
+I would use a prefect flow for data that needs to be collected, checked thoroughly and assembled, an open WebSocket connection for continuous live data, and event-driven ingestion for data that comes in at unpredictable times in various files, like this project.
 
 ## Acknowledgements
 
